@@ -1,7 +1,7 @@
 {
   "id": "block-smart-cursor",
   "name": "Block Smart Cursor",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "framework_version": ">=0.2.0",
   "author": "nabagaca",
   "description": "Extends Terraria's native smart cursor line placement to solid blocks with horizontal-only targeting.",

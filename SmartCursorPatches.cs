@@ -9,6 +9,10 @@ using TerrariaModder.Core.Logging;
 
 namespace BlockSmartCursor
 {
+    /// <summary>
+    /// Harmony patch container for Terraria's native smart cursor block-line targeting.
+    /// Keeps vanilla flow, then constrains final target selection to horizontal placement rules.
+    /// </summary>
     internal static class SmartCursorPatches
     {
         private static ILogger _log;
@@ -20,6 +24,9 @@ namespace BlockSmartCursor
 
         internal static bool Enabled = true;
 
+        /// <summary>
+        /// Locates and applies Harmony hooks on the native smart cursor methods.
+        /// </summary>
         internal static void Apply(Harmony harmony, ILogger log)
         {
             _log = log;
@@ -74,6 +81,9 @@ namespace BlockSmartCursor
             }
         }
 
+        /// <summary>
+        /// Clears per-use lock state so stale targeting data does not carry across item/player/context changes.
+        /// </summary>
         internal static void ResetState()
         {
             _lockedRowY = null;
@@ -81,6 +91,10 @@ namespace BlockSmartCursor
             _lastPlayer = -1;
         }
 
+        /// <summary>
+        /// Runs before vanilla SmartCursorLookup.
+        /// Maintains and resets our cached row lock based on current player/item/input state.
+        /// </summary>
         private static void SmartCursorLookup_Prefix(Player player)
         {
             if (player == null || !Enabled)
@@ -105,6 +119,10 @@ namespace BlockSmartCursor
             _lastItemType = item.type;
         }
 
+        /// <summary>
+        /// Runs after vanilla Step_BlocksLines chooses a target.
+        /// Replaces the result with our horizontal-only target, or clears focus if none is valid.
+        /// </summary>
         private static void Step_BlocksLines_Postfix(SmartCursorHelper.SmartCursorUsageInfo providedInfo, ref int focusedX, ref int focusedY)
         {
             if (!Enabled || providedInfo?.player == null || providedInfo.item == null)
@@ -131,6 +149,10 @@ namespace BlockSmartCursor
             focusedY = horizontalTarget.Value.Y;
         }
 
+        /// <summary>
+        /// Locks the working row for the current continuous placement action.
+        /// Uses vanilla focus if available, otherwise the current screen target row.
+        /// </summary>
         private static int EnsureLockedRow(SmartCursorHelper.SmartCursorUsageInfo providedInfo, int focusedY)
         {
             if (_lockedRowY.HasValue)
@@ -144,6 +166,10 @@ namespace BlockSmartCursor
             return clamped;
         }
 
+        /// <summary>
+        /// Scans the reachable row and returns the closest valid horizontal block target.
+        /// Applies cursor-facing side filtering and adjacency support checks.
+        /// </summary>
         private static Point? FindBestHorizontalTarget(SmartCursorHelper.SmartCursorUsageInfo providedInfo, int rowY)
         {
             float bestDistance = -1f;
@@ -176,6 +202,7 @@ namespace BlockSmartCursor
                     continue;
                 }
 
+                // Mimic line-building behavior: candidate needs a solid neighbor on either side.
                 bool leftSupport = IsSolidSupportTile(x - 1, rowY);
                 bool rightSupport = IsSolidSupportTile(x + 1, rowY);
                 if (!leftSupport && !rightSupport)
@@ -194,6 +221,10 @@ namespace BlockSmartCursor
             return best;
         }
 
+        /// <summary>
+        /// Computes placement side from mouse-vs-player horizontal offset.
+        /// Falls back to player.direction when mouse is centered.
+        /// </summary>
         private static int GetFacingDirection(SmartCursorHelper.SmartCursorUsageInfo providedInfo)
         {
             float mouseOffset = providedInfo.mouse.X - providedInfo.Center.X;
@@ -210,6 +241,9 @@ namespace BlockSmartCursor
             return providedInfo.player.direction >= 0 ? 1 : -1;
         }
 
+        /// <summary>
+        /// Determines whether the held item is a placeable solid block we should handle.
+        /// </summary>
         private static bool IsSupportedBlockItem(Item item)
         {
             if (item == null)
@@ -230,6 +264,9 @@ namespace BlockSmartCursor
             return true;
         }
 
+        /// <summary>
+        /// True when the destination tile can be replaced by placement logic.
+        /// </summary>
         private static bool IsEmptyOrBreakableTile(int x, int y)
         {
             Tile tile = Main.tile[x, y];
@@ -246,6 +283,9 @@ namespace BlockSmartCursor
             return Main.tileCut[tile.type] || TileID.Sets.BreakableWhenPlacing[tile.type];
         }
 
+        /// <summary>
+        /// True when a tile is active and counts as full solid support for side attachment.
+        /// </summary>
         private static bool IsSolidSupportTile(int x, int y)
         {
             Tile tile = Main.tile[x, y];
@@ -258,4 +298,3 @@ namespace BlockSmartCursor
         }
     }
 }
-
