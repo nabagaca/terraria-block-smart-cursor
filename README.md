@@ -26,3 +26,6 @@ dotnet build .\BlockSmartCursor.csproj -c Release
 
 Output DLL:
 - `build\plugins\BlockSmartCursor.dll`
+
+## License
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
