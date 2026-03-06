@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>BlockSmartCursor</AssemblyName>
+    <RootNamespace>BlockSmartCursor</RootNamespace>
+    <OutputType>Library</OutputType>
+    <LangVersion>latest</LangVersion>
+    <OutputPath>build\plugins\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+
+    <TerrariaExePath Condition="Exists('C:\Program Files (x86)\Steam\steamapps\common\Terraria\Terraria.exe')">C:\Program Files (x86)\Steam\steamapps\common\Terraria\Terraria.exe</TerrariaExePath>
+    <HarmonyPath Condition="Exists('C:\Program Files (x86)\Steam\steamapps\common\Terraria\TerrariaModder\core\0Harmony.dll')">C:\Program Files (x86)\Steam\steamapps\common\Terraria\TerrariaModder\core\0Harmony.dll</HarmonyPath>
+    <HarmonyPath Condition="'$(HarmonyPath)' == '' and Exists('..\terraria-modder\build\core\0Harmony.dll')">..\terraria-modder\build\core\0Harmony.dll</HarmonyPath>
+    <DeployModDir Condition="'$(DeployModDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Terraria\TerrariaModder\mods\block-smart-cursor\</DeployModDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\terraria-modder\src\Core\TerrariaModder.Core.csproj">
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="0Harmony">
+      <HintPath>$(HarmonyPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Terraria">
+      <HintPath>$(TerrariaExePath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Xna.Framework">
+      <HintPath>C:\Windows\Microsoft.NET\assembly\GAC_32\Microsoft.Xna.Framework\v4.0_4.0.0.0__842cf8be1de50553\Microsoft.Xna.Framework.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Xna.Framework.Graphics">
+      <HintPath>C:\Windows\Microsoft.NET\assembly\GAC_32\Microsoft.Xna.Framework.Graphics\v4.0_4.0.0.0__842cf8be1de50553\Microsoft.Xna.Framework.Graphics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="DeployBlockSmartCursor" AfterTargets="Build">
+    <MakeDir Directories="$(DeployModDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployModDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\manifest.json" DestinationFolder="$(DeployModDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(DeployModDir)" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)$(TargetName).pdb')" />
+    <Message Importance="high" Text="[Deploy] BlockSmartCursor -> $(DeployModDir)" />
+  </Target>
+</Project>
+
+
