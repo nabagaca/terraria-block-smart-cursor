@@ -21,6 +21,8 @@ namespace BlockSmartCursor
         private static int? _lockedRowY;
         private static int _lastItemType = -1;
         private static int _lastPlayer = -1;
+        [ThreadStatic]
+        private static bool _shouldProcessBlocksLinesPostfix;
 
         internal static bool Enabled = true;
 
@@ -62,15 +64,21 @@ namespace BlockSmartCursor
                 MethodInfo blocksPostfix = typeof(SmartCursorPatches).GetMethod(
                     nameof(Step_BlocksLines_Postfix),
                     BindingFlags.NonPublic | BindingFlags.Static);
+                MethodInfo blocksPrefix = typeof(SmartCursorPatches).GetMethod(
+                    nameof(Step_BlocksLines_Prefix),
+                    BindingFlags.NonPublic | BindingFlags.Static);
 
-                if (smartLookup == null || blocksLines == null || lookupPrefix == null || blocksPostfix == null)
+                if (smartLookup == null || blocksLines == null || lookupPrefix == null || blocksPrefix == null || blocksPostfix == null)
                 {
                     log.Error("[BlockSmartCursor] Failed to find smart cursor methods. Patch not applied.");
                     return;
                 }
 
                 harmony.Patch(smartLookup, prefix: new HarmonyMethod(lookupPrefix));
-                harmony.Patch(blocksLines, postfix: new HarmonyMethod(blocksPostfix));
+                harmony.Patch(
+                    blocksLines,
+                    prefix: new HarmonyMethod(blocksPrefix),
+                    postfix: new HarmonyMethod(blocksPostfix));
                 _patched = true;
 
                 log.Info("[BlockSmartCursor] Patched SmartCursorLookup and Step_BlocksLines");
@@ -120,12 +128,21 @@ namespace BlockSmartCursor
         }
 
         /// <summary>
+        /// Runs before Step_BlocksLines and captures whether this invocation is the block-placement path
+        /// we should override. This prevents clobbering focus chosen by earlier smart-cursor steps (e.g. axe).
+        /// </summary>
+        private static void Step_BlocksLines_Prefix(SmartCursorHelper.SmartCursorUsageInfo providedInfo, ref int focusedX, ref int focusedY)
+        {
+            _shouldProcessBlocksLinesPostfix = ShouldProcessBlocksLinesCall(providedInfo, focusedX, focusedY);
+        }
+
+        /// <summary>
         /// Runs after vanilla Step_BlocksLines chooses a target.
         /// Replaces the result with our horizontal-only target, or clears focus if none is valid.
         /// </summary>
         private static void Step_BlocksLines_Postfix(SmartCursorHelper.SmartCursorUsageInfo providedInfo, ref int focusedX, ref int focusedY)
         {
-            if (!Enabled || providedInfo?.player == null || providedInfo.item == null)
+            if (!_shouldProcessBlocksLinesPostfix || !Enabled || providedInfo?.player == null || providedInfo.item == null)
             {
                 return;
             }
@@ -147,6 +164,61 @@ namespace BlockSmartCursor
 
             focusedX = horizontalTarget.Value.X;
             focusedY = horizontalTarget.Value.Y;
+        }
+
+        /// <summary>
+        /// Mirrors vanilla Step_BlocksLines entry guards so we only alter the same invocations vanilla would handle.
+        /// </summary>
+        private static bool ShouldProcessBlocksLinesCall(SmartCursorHelper.SmartCursorUsageInfo providedInfo, int focusedX, int focusedY)
+        {
+            if (!Enabled || providedInfo == null || providedInfo.item == null)
+            {
+                return false;
+            }
+
+            int itemType = providedInfo.item.type;
+            if (itemType < 0 || itemType >= ItemID.Count)
+            {
+                return false;
+            }
+
+            if (!Player.SmartCursorSettings.SmartBlocksEnabled)
+            {
+                return false;
+            }
+
+            if (focusedX != -1 || focusedY != -1)
+            {
+                return false;
+            }
+
+            if (providedInfo.item.createTile <= -1 || !IsAllowedNormalBlockPlacementItem(itemType))
+            {
+                return false;
+            }
+
+            if (providedInfo.item.createTile >= TileID.Count)
+            {
+                return false;
+            }
+
+            if (!Main.tileSolid[providedInfo.item.createTile] || Main.tileSolidTop[providedInfo.item.createTile] || Main.tileFrameImportant[providedInfo.item.createTile])
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Matches vanilla exclusions for smart block placement behavior.
+        /// </summary>
+        private static bool IsAllowedNormalBlockPlacementItem(int itemType)
+        {
+            return itemType != ItemID.StaffofRegrowth
+                && itemType != ItemID.AcornAxe
+                && !ItemID.Sets.GrassSeeds[itemType]
+                && !ItemID.Sets.Moss[itemType];
         }
 
         /// <summary>
